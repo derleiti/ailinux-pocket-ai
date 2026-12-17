@@ -3576,7 +3576,6 @@ class MainActivity : AppCompatActivity() {
                 }
                 toast("Importiert: " + result.name)
                 setDownloadUi("✓ " + result.name, false)
-                refreshLibrary()
             } catch (error: Exception) {
                 setDownloadUi("Import fehlgeschlagen", false)
                 showError("Import fehlgeschlagen", error)
@@ -3584,6 +3583,8 @@ class MainActivity : AppCompatActivity() {
                 transferBusy = false
                 activeTransferName = null
                 activePartialLabel = null
+                // Render the newly installed model with the transfer state cleared.
+                if (!isFinishing && !isDestroyed) refreshLibrary()
             }
         }
     }
