@@ -26,6 +26,11 @@ object ModelExportCopy {
             val bytes = source.read(buffer)
             if (bytes < 0) break
             if (bytes == 0) continue
+            // A source can change after ModelStore measured its length.
+            // Never send surplus bytes to the caller's SAF output stream.
+            require(bytes.toLong() <= total - written) {
+                "Modelldatei hat sich während des Exports geändert"
+            }
             target.write(buffer, 0, bytes)
             written += bytes
             sinceUpdate += bytes
@@ -34,8 +39,8 @@ object ModelExportCopy {
                 sinceUpdate = 0L
             }
         }
-        target.flush()
         require(written == total) { "Modelldatei hat sich während des Exports geändert" }
+        target.flush()
         progress(TransferProgress(written, total))
         return written
     }

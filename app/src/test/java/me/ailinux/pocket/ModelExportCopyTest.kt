@@ -47,12 +47,47 @@ class ModelExportCopyTest {
         assertTrue(result.size() < content.size)
     }
 
-    @Test fun mismatchedLengthMustNotBePresentedAsCompleteBackup() {
+    @Test fun exactBufferBoundaryAndZeroLengthCompleteNormally() {
+        for (size in listOf(128 * 1024, 0)) {
+            val content = ByteArray(size) { (it % 13).toByte() }
+            val result = ByteArrayOutputStream()
+            val progress = mutableListOf<TransferProgress>()
+            val done = ModelExportCopy.copy(
+                ByteArrayInputStream(content), result, size.toLong(),
+                AtomicBoolean(false), progress::add
+            )
+            assertEquals(size.toLong(), done)
+            assertArrayEquals(content, result.toByteArray())
+            assertEquals(listOf(TransferProgress(size.toLong(), size.toLong())), progress)
+        }
+    }
+
+    @Test fun shortStreamMustNotBePresentedAsCompleteBackup() {
+        val result = ByteArrayOutputStream()
+        val progress = mutableListOf<TransferProgress>()
         assertThrows(IllegalArgumentException::class.java) {
             ModelExportCopy.copy(
-                ByteArrayInputStream(ByteArray(37)), ByteArrayOutputStream(),
-                38L, AtomicBoolean(false)
-            ) {}
+                ByteArrayInputStream(ByteArray(37)), result,
+                38L, AtomicBoolean(false), progress::add
+            )
+        }
+        assertEquals(37, result.size())
+        assertTrue(progress.isEmpty())
+    }
+
+    @Test fun surplusBytesAreNeverWrittenAtOrInsideTheBufferBoundary() {
+        val bufferSize = 128 * 1024
+        for ((declared, written) in listOf(bufferSize to bufferSize, 64 to 0, 0 to 0)) {
+            val result = ByteArrayOutputStream()
+            val progress = mutableListOf<TransferProgress>()
+            assertThrows(IllegalArgumentException::class.java) {
+                ModelExportCopy.copy(
+                    ByteArrayInputStream(ByteArray(declared + 17)), result,
+                    declared.toLong(), AtomicBoolean(false), progress::add
+                )
+            }
+            assertEquals(written, result.size())
+            assertTrue(progress.isEmpty())
         }
     }
 
